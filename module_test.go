@@ -183,7 +183,7 @@ func TestSpeakDetectsLanguageInstallsAndStreams(t *testing.T) {
 	}
 	s.expect("702 END")
 
-	s.send("SPEAK", "Hello there, how are you today?", ".")
+	s.send("SPEAK", "Hello there, how are you today?", "..and the dot stays.", ".")
 	s.expect("200 OK SPEAKING")
 	s.expect("702 END")
 
@@ -192,6 +192,9 @@ func TestSpeakDetectsLanguageInstallsAndStreams(t *testing.T) {
 	f.mu.Unlock()
 	if pl["model"] != "voxcpm2" || pl["request"].(map[string]any)["text"] != "(A calm voice)Dzień dobry, jak się dzisiaj masz?" {
 		t.Errorf("Polish request %v", pl)
+	}
+	if en["request"].(map[string]any)["text"] != "Hello there, how are you today?\n.and the dot stays." {
+		t.Errorf("dot-stuffed line %q", en["request"].(map[string]any)["text"])
 	}
 	if en["model"] != "qwen" || en["request"].(map[string]any)["options"].(map[string]any)["voice_id"] != "Ryan" {
 		t.Errorf("English request %v", en)

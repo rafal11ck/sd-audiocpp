@@ -8,16 +8,19 @@ import (
 	"io"
 	"log"
 	"maps"
+	"net/textproto"
 	"strconv"
 	"strings"
 	"sync"
 )
 
+var audioEscaper = strings.NewReplacer("\n", "\x7d\x2a", "\x7d", "\x7d\x5d")
+
 type module struct {
 	cfg    *config
 	cfgErr error
 	server *server
-	in     *bufio.Reader
+	in     *textproto.Reader
 
 	mu       sync.Mutex
 	out      *bufio.Writer
@@ -33,7 +36,7 @@ func newModule(cfg *config, cfgErr error, srv *server, in io.Reader, out io.Writ
 		cfg:      cfg,
 		cfgErr:   cfgErr,
 		server:   srv,
-		in:       bufio.NewReader(in),
+		in:       textproto.NewReader(bufio.NewReader(in)),
 		out:      bufio.NewWriter(out),
 		settings: map[string]string{},
 	}
@@ -42,14 +45,13 @@ func newModule(cfg *config, cfgErr error, srv *server, in io.Reader, out io.Writ
 func (m *module) run() error {
 	defer m.quit()
 	for {
-		line, err := m.in.ReadString('\n')
+		command, err := m.in.ReadLine()
 		if err == io.EOF {
 			return nil
 		}
 		if err != nil {
 			return err
 		}
-		command := strings.TrimSuffix(line, "\n")
 		switch {
 		case command == "INIT":
 			if m.cfgErr != nil {
@@ -106,23 +108,8 @@ func (m *module) run() error {
 	}
 }
 
-func (m *module) readBlock() ([]string, error) {
-	var lines []string
-	for {
-		line, err := m.in.ReadString('\n')
-		if err != nil {
-			return nil, err
-		}
-		line = strings.TrimSuffix(line, "\n")
-		if line == "." {
-			return lines, nil
-		}
-		lines = append(lines, line)
-	}
-}
-
 func (m *module) readParams() (map[string]string, error) {
-	lines, err := m.readBlock()
+	lines, err := m.in.ReadDotLines()
 	if err != nil {
 		return nil, err
 	}
@@ -161,12 +148,9 @@ func (m *module) listVoices(filter []string) {
 
 func (m *module) speak(kind string) error {
 	m.reply("202 OK RECEIVING MESSAGE")
-	lines, err := m.readBlock()
+	lines, err := m.in.ReadDotLines()
 	if err != nil {
 		return err
-	}
-	for i, line := range lines {
-		lines[i] = strings.TrimPrefix(line, ".")
 	}
 	text := strings.Join(lines, "\n")
 	if kind != "SPEAK" && len(lines) > 1 {
@@ -276,13 +260,7 @@ func (m *module) writeAudio(pcm []byte, format wavFormat) error {
 	b.WriteString("705-num_samples=" + strconv.Itoa(samples) + "\n")
 	b.WriteString("705-big_endian=0\n")
 	b.WriteString("705-AUDIO\x00")
-	for _, c := range pcm[:samples*format.channels*format.bits/8] {
-		if c == '\n' || c == 0x7d {
-			b.WriteByte(0x7d)
-			c ^= 0x20
-		}
-		b.WriteByte(c)
-	}
+	audioEscaper.WriteString(&b, string(pcm[:samples*format.channels*format.bits/8]))
 	b.WriteString("\n705 AUDIO\n")
 	if _, err := m.out.Write(b.Bytes()); err != nil {
 		return err
