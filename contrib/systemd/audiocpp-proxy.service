@@ -1,0 +1,8 @@
+[Unit]
+Description=audio.cpp speech server proxy
+Requires=audiocpp.service
+After=audiocpp.service
+
+[Service]
+Type=notify
+ExecStart=/usr/lib/systemd/systemd-socket-proxyd --exit-idle-time=5min %t/audiocpp/server.sock

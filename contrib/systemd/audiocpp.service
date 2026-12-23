@@ -1,0 +1,8 @@
+[Unit]
+Description=audio.cpp speech server
+StopWhenUnneeded=true
+
+[Service]
+RuntimeDirectory=audiocpp
+ExecStart=audiocpp_server --ui --ui-management --backend vulkan --models-root %D/audiocpp --idle-unload-ms 300000 --host unix:%t/audiocpp/server.sock
+ExecStartPost=curl -sSf -o /dev/null --retry 60 --retry-delay 1 --retry-all-errors --unix-socket %t/audiocpp/server.sock http://localhost/health
