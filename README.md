@@ -147,6 +147,33 @@ systemctl --user enable --now audiocpp-proxy.socket
 
 The server keeps models in `~/.local/share/audiocpp`.
 
+## NixOS
+
+The flake has a NixOS module, `nixosModules.default`. It installs
+`sd_audiocpp` for all users, and with `server.enable` it adds the same user
+units as `contrib/systemd/`, so each user gets their own audio.cpp server and
+models. The config stays per user, in
+`~/.config/speech-dispatcher/modules/audiocpp.conf`.
+
+```nix
+imports = [ inputs.sd-audiocpp.nixosModules.default ];
+
+services.sd-audiocpp = {
+  enable = true;
+  server = {
+    enable = true;
+    package = inputs.audiocpp.packages.${pkgs.stdenv.hostPlatform.system}.vulkan;
+    extraArgs = [ "--backend" "vulkan" ];
+  };
+};
+```
+
+Speech Dispatcher looks for module binaries in its own module directory, which
+is read-only in the Nix store, and in each user's
+`~/.local/libexec/speech-dispatcher-modules`. The module therefore starts it
+with `-m` pointing at a directory that links Speech Dispatcher's modules and
+`sd_audiocpp` together.
+
 ## Config
 
 The file uses the Speech Dispatcher module config syntax: one directive per
@@ -178,6 +205,10 @@ AudiocppVoicePrefix "Polski" "(A calm adult male voice, clear and natural)"
 
 VoxCPM2 needs `retry_badcase=false` to stream and takes a voice description in
 parentheses at the start of the text.
+
+Speech Dispatcher reads this file when it starts the module. After editing it,
+run `systemctl --user reload speech-dispatcher` to restart the modules with the
+new config.
 
 ## Name
 
