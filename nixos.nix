@@ -29,7 +29,7 @@ in
       description = "The sd-audiocpp package.";
     };
 
-    server = {
+    audiocppServer = {
       enable = lib.mkEnableOption "a per-user audio.cpp server on 127.0.0.1:8080 that starts on the first connection and stops after five idle minutes";
 
       package = lib.mkOption {
@@ -60,7 +60,7 @@ in
         ];
       }
 
-      (lib.mkIf cfg.server.enable {
+      (lib.mkIf cfg.audiocppServer.enable {
         systemd.user.sockets.audiocpp-proxy = {
           description = "audio.cpp speech server socket";
           wantedBy = [ "sockets.target" ];
@@ -82,7 +82,7 @@ in
           unitConfig.StopWhenUnneeded = true;
           serviceConfig = {
             RuntimeDirectory = "audiocpp";
-            ExecStart = "${lib.getExe' cfg.server.package "audiocpp_server"} --ui --ui-management --models-root %D/audiocpp --idle-unload-ms 300000 --host unix:${socket} ${utils.escapeSystemdExecArgs cfg.server.extraArgs}";
+            ExecStart = "${lib.getExe' cfg.audiocppServer.package "audiocpp_server"} --ui --ui-management --models-root %D/audiocpp --idle-unload-ms 300000 --host unix:${socket} ${utils.escapeSystemdExecArgs cfg.audiocppServer.extraArgs}";
             ExecStartPost = "${lib.getExe pkgs.curl} -sSf -o /dev/null --retry 60 --retry-delay 1 --retry-all-errors --unix-socket ${socket} http://localhost/health";
           };
         };

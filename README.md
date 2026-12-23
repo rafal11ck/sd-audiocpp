@@ -150,9 +150,9 @@ The server keeps models in `~/.local/share/audiocpp`.
 ## NixOS
 
 The flake has a NixOS module, `nixosModules.default`. It installs
-`sd_audiocpp` for all users, and with `server.enable` it adds the same user
-units as `contrib/systemd/`, so each user gets their own audio.cpp server and
-models. The config stays per user, in
+`sd_audiocpp` for all users, and with `audiocppServer.enable` it adds the same
+user units as `contrib/systemd/`, so each user gets their own audio.cpp server
+and models. The config stays per user, in
 `~/.config/speech-dispatcher/modules/audiocpp.conf`.
 
 ```nix
@@ -160,7 +160,7 @@ imports = [ inputs.sd-audiocpp.nixosModules.default ];
 
 services.sd-audiocpp = {
   enable = true;
-  server = {
+  audiocppServer = {
     enable = true;
     package = inputs.audiocpp.packages.${pkgs.stdenv.hostPlatform.system}.vulkan;
     extraArgs = [ "--backend" "vulkan" ];
